@@ -1,30 +1,19 @@
 import { useAppForm } from '@/components/shared/forms/form-context'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Input } from '@/components/ui/input'
-import type { AdminUser } from '@/types/user'
-import { Camera, Mail, UserRound } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { toast } from 'sonner'
+import type { ClientUser } from '@/types/user'
+import { Mail, UserRound } from 'lucide-react'
 import { z } from 'zod'
 
 const profileSchema = z.object({
-    name: z.string().trim().min(1, 'Enter your name'),
-    email: z.email('Enter a valid email address'),
+    name: z.string().trim().min(1, 'Enter your name').max(255, 'Use at most 255 characters'),
+    email: z.email(),
 })
 
-export function ProfileUI({
-    user,
-    onSave,
-}: {
-    user: AdminUser
-    onSave: (data: Pick<AdminUser, 'name' | 'email' | 'image'>) => Promise<void>
-}) {
-    const imageInput = useRef<HTMLInputElement>(null)
-    const [image, setImage] = useState(user.image)
+export function ProfileUI({ user, onSave }: { user: ClientUser; onSave?: (name: string) => Promise<void> }) {
     const form = useAppForm({
         defaultValues: { name: user.name, email: user.email },
         validators: { onChange: profileSchema },
-        onSubmit: async ({ value }) => onSave({ ...value, image }),
+        onSubmit: async ({ value }) => onSave?.(value.name),
     })
 
     const initials = user.name
@@ -39,42 +28,10 @@ export function ProfileUI({
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Profile</h1>
             <div className="w-full max-w-2xl rounded-xl border border-border/80 bg-card p-5 sm:p-6">
                 <div className="mx-auto mb-4 w-fit">
-                    <button
-                        type="button"
-                        className="group relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                        aria-label="Change profile photo"
-                        onClick={() => imageInput.current?.click()}
-                    >
-                        <Avatar className="size-14">
-                            <AvatarImage src={image} alt={`${user.name} profile`} />
-                            <AvatarFallback>{initials}</AvatarFallback>
-                        </Avatar>
-                        <span className="absolute bottom-0 right-0 grid size-5 place-items-center rounded-full bg-muted-foreground text-background ring-2 ring-card">
-                            <Camera className="size-3" aria-hidden="true" />
-                        </span>
-                    </button>
-                    <Input
-                        ref={imageInput}
-                        type="file"
-                        accept="image/*"
-                        className="sr-only"
-                        aria-label="Choose a profile photo"
-                        onChange={(event) => {
-                            const file = event.target.files?.[0]
-                            if (!file) return
-                            if (file.size > 2 * 1024 * 1024) {
-                                toast.error('Choose an image smaller than 2 MB')
-                                event.target.value = ''
-                                return
-                            }
-
-                            const reader = new FileReader()
-                            reader.onload = () => {
-                                if (typeof reader.result === 'string') setImage(reader.result)
-                            }
-                            reader.readAsDataURL(file)
-                        }}
-                    />
+                    <Avatar className="size-14">
+                        <AvatarImage src={user.image || undefined} alt={user.name} />
+                        <AvatarFallback>{initials}</AvatarFallback>
+                    </Avatar>
                 </div>
 
                 <form
@@ -85,16 +42,19 @@ export function ProfileUI({
                     }}
                 >
                     <form.AppField name="name">
-                        {(field) => <field.FormInput label="Name" placeholder="Enter your name" icon={<UserRound className="size-4" />} />}
-                    </form.AppField>
-                    <form.AppField name="email">
                         {(field) => (
-                            <field.FormInput type="email" label="Email" placeholder="Enter your email" icon={<Mail className="size-4" />} />
+                            <field.FormInput
+                                label="Name"
+                                readOnly={!onSave}
+                                placeholder="Enter your name"
+                                icon={<UserRound className="size-4" />}
+                            />
                         )}
                     </form.AppField>
-                    <form.AppForm>
-                        <form.FormSubmit label="Save" className="h-10 w-full sm:w-56" />
-                    </form.AppForm>
+                    <form.AppField name="email">
+                        {(field) => <field.FormInput type="email" label="Email" readOnly icon={<Mail className="size-4" />} />}
+                    </form.AppField>
+                    <form.AppForm>{onSave && <form.FormSubmit label="Save" className="h-10 w-full sm:w-56" />}</form.AppForm>
                 </form>
             </div>
         </div>

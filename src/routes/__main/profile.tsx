@@ -1,8 +1,6 @@
-import { authApi, MOCK_ADMIN } from '@/api/auth'
+import { authApi } from '@/api/auth'
 import { ProfileUI } from '@/components/features/account'
-import { useCurrentUser } from '@/hooks/use-auth'
-import { createFileRoute } from '@tanstack/react-router'
-import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
 export const Route = createFileRoute('/__main/profile')({
@@ -10,14 +8,18 @@ export const Route = createFileRoute('/__main/profile')({
 })
 
 function ProfileRoute() {
-    const { user } = useCurrentUser()
-    const queryClient = useQueryClient()
+    const { user } = Route.useRouteContext()
+    const router = useRouter()
 
-    const handleSave = async (profile: { name: string; email: string; image: string }) => {
-        const updatedUser = await authApi.updateProfile(profile)
-        queryClient.setQueryData(['auth', 'session'], { user: updatedUser })
-        toast.success('Profile updated')
+    const handleSave = async (name: string) => {
+        try {
+            await authApi.updateProfile(name)
+            await router.invalidate()
+            toast.success('Profile updated')
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Could not update profile.')
+        }
     }
 
-    return <ProfileUI user={user ?? MOCK_ADMIN} onSave={handleSave} />
+    return <ProfileUI user={user} onSave={handleSave} />
 }

@@ -21,22 +21,27 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Bell, ChevronsUpDownIcon, LogOutIcon, ShieldCheck, Sparkles } from 'lucide-react'
+import { Bell, ChevronsUpDownIcon, LogOutIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import type { AdminUser } from '@/types/user'
+import { useSignOut } from '@/hooks/use-auth'
+import type { ClientUser } from '@/types/user'
 
-export function NavUser({ user }: { user?: AdminUser }) {
+export function NavUser({ user }: { user: ClientUser }) {
     const navigate = useNavigate()
     const { isMobile } = useSidebar()
 
-    const signOut = () => {
-        toast.success('Signed out successfully (mock)')
-        navigate({ to: '/' })
+    const signOut = useSignOut()
+    const handleSignOut = () => {
+        signOut.mutate(undefined, {
+            onSuccess: () => {
+                toast.success('Signed out successfully')
+                void navigate({ to: '/signin', replace: true })
+            },
+            onError: (error) => toast.error(error.message),
+        })
     }
 
-    const displayName = user?.name || 'Admin User'
-    const displayEmail = user?.email || 'admin@wsconstruction.com'
-    const displayRole = user?.role || 'ADMIN'
+    const { name: displayName, email: displayEmail } = user
 
     const initials = displayName
         ? displayName
@@ -59,7 +64,7 @@ export function NavUser({ user }: { user?: AdminUser }) {
                         >
                             <div className="relative shrink-0">
                                 <Avatar className="size-8.5 rounded-xl border border-sidebar-border/80 shadow-2xs">
-                                    {user?.image ? <AvatarImage src={user.image} alt={displayName} /> : null}
+                                    {user.image ? <AvatarImage src={user.image} alt={displayName} /> : null}
                                     <AvatarFallback className="rounded-xl font-bold text-xs bg-primary/10 text-primary ring-1 ring-primary/20">
                                         {initials}
                                     </AvatarFallback>
@@ -72,7 +77,6 @@ export function NavUser({ user }: { user?: AdminUser }) {
                             <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                                 <span className="truncate font-semibold text-xs text-foreground flex items-center gap-1.5">
                                     {displayName}
-                                    <ShieldCheck className="size-3 text-primary shrink-0" />
                                 </span>
                                 <span className="truncate text-[10px] text-muted-foreground">{displayEmail}</span>
                             </div>
@@ -88,7 +92,7 @@ export function NavUser({ user }: { user?: AdminUser }) {
                         <DropdownMenuLabel className="p-0 font-normal">
                             <div className="flex items-center gap-2.5 px-2 py-2 text-left text-sm bg-muted/40 rounded-t-lg">
                                 <Avatar className="size-9 rounded-lg border border-border/60">
-                                    {user?.image ? <AvatarImage src={user.image} alt={displayName} /> : null}
+                                    {user.image ? <AvatarImage src={user.image} alt={displayName} /> : null}
                                     <AvatarFallback className="rounded-lg font-semibold text-xs bg-primary/10 text-primary ring-1 ring-primary/20">
                                         {initials}
                                     </AvatarFallback>
@@ -97,7 +101,7 @@ export function NavUser({ user }: { user?: AdminUser }) {
                                     <div className="flex items-center gap-1">
                                         <span className="truncate font-semibold text-xs">{displayName}</span>
                                         <span className="text-[9px] uppercase px-1 py-0.5 rounded bg-primary/10 text-primary font-bold">
-                                            {displayRole}
+                                            Client
                                         </span>
                                     </div>
                                     <span className="truncate text-[11px] text-muted-foreground">{displayEmail}</span>
@@ -113,14 +117,6 @@ export function NavUser({ user }: { user?: AdminUser }) {
                                 </Link>
                             </DropdownMenuItem>
                         </DropdownMenuGroup>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            onClick={() => toast.success('Pro Administrator features are active.')}
-                            className="cursor-pointer text-xs text-muted-foreground"
-                        >
-                            <Sparkles className="size-4 text-amber-500" />
-                            <span>Project Workspace</span>
-                        </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
@@ -141,7 +137,9 @@ export function NavUser({ user }: { user?: AdminUser }) {
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => signOut()}>Sign out</AlertDialogAction>
+                                    <AlertDialogAction onClick={handleSignOut} disabled={signOut.isPending}>
+                                        Sign out
+                                    </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>
                         </AlertDialog>

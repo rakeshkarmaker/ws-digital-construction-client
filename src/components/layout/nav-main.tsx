@@ -1,11 +1,8 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { MOCK_ADMIN } from '@/api/auth'
 import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
-import { hasRoutePermission } from '@/lib/permission'
 import { MODULE_KEYS, MODULES } from '@/lib/module'
 import { MODULE_ICONS } from '@/lib/module-icons'
 import { cn } from '@/lib/utils'
-import type { AdminUser } from '@/types/user'
 
 const NAV_ITEMS = MODULE_KEYS.map((moduleKey) => ({
     moduleKey,
@@ -14,15 +11,14 @@ const NAV_ITEMS = MODULE_KEYS.map((moduleKey) => ({
     icon: MODULE_ICONS[moduleKey],
 }))
 
-export function NavMain({ user = MOCK_ADMIN }: { user?: AdminUser }) {
+export function NavMain() {
     const pathname = useRouterState({ select: (state) => state.location.pathname })
     const { setOpenMobile } = useSidebar()
-    const visibleItems = NAV_ITEMS.filter((item) => hasRoutePermission(user, item.url))
 
     return (
         <SidebarGroup className="p-2">
             <SidebarMenu className="gap-1">
-                {visibleItems.map((item) => {
+                {NAV_ITEMS.map((item) => {
                     const Icon = item.icon
                     const isActive = item.url === '/' ? pathname === '/' : pathname === item.url || pathname.startsWith(`${item.url}/`)
 

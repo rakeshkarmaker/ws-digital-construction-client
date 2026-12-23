@@ -6,21 +6,27 @@ import { z } from 'zod'
 
 const passwordSchema = z
     .object({
-        password: z.string().min(8, 'Use at least 8 characters'),
-        confirmPassword: z.string().min(1, 'Confirm your new password'),
+        currentPassword: z.string().trim().min(1, 'Enter your current password'),
+        password: z
+            .string()
+            .trim()
+            .min(8, 'Use at least 8 characters')
+            .max(32, 'Use at most 32 characters')
+            .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, 'Include an uppercase letter, a lowercase letter, and a number'),
+        confirmPassword: z.string().trim().min(1, 'Confirm your new password'),
     })
     .refine((values) => values.password === values.confirmPassword, {
         message: 'Passwords do not match',
         path: ['confirmPassword'],
     })
 
-export function ChangePasswordUI({ onSave }: { onSave: (password: string) => Promise<void> }) {
+export function ChangePasswordUI({ onSave }: { onSave: (currentPassword: string, newPassword: string) => Promise<void> }) {
     const [showPassword, setShowPassword] = useState(false)
     const [showConfirmation, setShowConfirmation] = useState(false)
     const form = useAppForm({
-        defaultValues: { password: '', confirmPassword: '' },
+        defaultValues: { currentPassword: '', password: '', confirmPassword: '' },
         validators: { onChange: passwordSchema },
-        onSubmit: async ({ value }) => onSave(value.password),
+        onSubmit: async ({ value }) => onSave(value.currentPassword.trim(), value.password.trim()),
     })
 
     const VisibilityToggle = ({ visible, onToggle, label }: { visible: boolean; onToggle: () => void; label: string }) => (
@@ -41,6 +47,16 @@ export function ChangePasswordUI({ onSave }: { onSave: (password: string) => Pro
                         form.handleSubmit()
                     }}
                 >
+                    <form.AppField name="currentPassword">
+                        {(field) => (
+                            <field.FormInput
+                                type="password"
+                                label="Current Password"
+                                autoComplete="current-password"
+                                icon={<LockKeyhole className="size-4" />}
+                            />
+                        )}
+                    </form.AppField>
                     <form.AppField name="password">
                         {(field) => (
                             <field.FormInput

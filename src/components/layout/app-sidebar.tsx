@@ -11,10 +11,9 @@ import {
     SidebarMenuItem,
     SidebarRail,
 } from '@/components/ui/sidebar'
-import type { AdminUser } from '@/types/user'
-import { MOCK_ADMIN } from '@/api/auth'
+import type { ClientUser } from '@/types/user'
 
-export function AppSidebar({ user = MOCK_ADMIN, ...props }: React.ComponentProps<typeof Sidebar> & { user?: AdminUser }) {
+export function AppSidebar({ user, ...props }: React.ComponentProps<typeof Sidebar> & { user: ClientUser }) {
     return (
         <Sidebar collapsible="icon" className="top-(--header-height) h-[calc(100svh-var(--header-height))]!" {...props}>
             <SidebarHeader className="border-b border-sidebar-border/60 p-2.5">
@@ -34,7 +33,7 @@ export function AppSidebar({ user = MOCK_ADMIN, ...props }: React.ComponentProps
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain user={user} />
+                <NavMain />
             </SidebarContent>
 
             <SidebarFooter className="border-t border-sidebar-border/40">
