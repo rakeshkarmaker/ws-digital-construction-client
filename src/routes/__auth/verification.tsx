@@ -21,51 +21,35 @@ export const Route = createFileRoute('/__auth/verification')({
 function RouteComponent() {
     const navigate = useNavigate()
     const { user, type } = Route.useSearch()
-    const [resendDisabled, setResendDisabled] = useState(false)
-    const [countdown, setCountdown] = useState(0)
+    const [countdown, setCountdown] = useState(60)
 
     useEffect(() => {
-        if (countdown > 0) {
-            const timer = setTimeout(() => setCountdown(countdown - 1), 1000)
-            return () => clearTimeout(timer)
-        } else {
-            setResendDisabled(false)
-        }
+        if (countdown === 0) return
+        const timer = setTimeout(() => setCountdown(countdown - 1), 1000)
+        return () => clearTimeout(timer)
     }, [countdown])
 
     const verifyOtpSchema = z.object({
         otp: z.string().regex(/^\d{6}$/, 'Enter your 6 digit code'),
     })
 
-    const verifySignup = useMutation({
-        mutationFn: async (payload: { email: string; otp: string }) => {
-            return authApi.verifyEmail(payload.otp, payload.email)
-        },
+    const verify = useMutation({
+        mutationFn: (otp: string) => authApi.verifyOtp(user, otp, type === 'reset' ? 'PASSWORD_RESET' : 'EMAIL_VERIFICATION'),
         onSuccess: () => {
-            toast.success('Email verified! Welcome aboard.')
-            navigate({ to: '/' })
-        },
-        onError: (error: Error) => toast.error(error.message),
-    })
-
-    const verifyReset = useMutation({
-        mutationFn: async (payload: { email: string; otp: string }) => {
-            return authApi.verifyEmail(payload.otp, payload.email)
-        },
-        onSuccess: () => {
-            toast.success('Code verified. Choose a new password.')
-            navigate({ to: '/reset-password', search: { token: 'mock-token-123' } })
+            if (type === 'reset') {
+                void navigate({ to: '/reset-password', replace: true })
+            } else {
+                toast.success('Email verified. Sign in to continue.')
+                void navigate({ to: '/signin', replace: true })
+            }
         },
         onError: (error: Error) => toast.error(error.message),
     })
 
     const resend = useMutation({
-        mutationFn: async () => {
-            await new Promise((resolve) => setTimeout(resolve, 500))
-        },
-        onSuccess: () => {
-            toast.success('A new code has been sent to your email.')
-            setResendDisabled(true)
+        mutationFn: () => authApi.forgotPassword(user),
+        onSuccess: ({ message }) => {
+            toast.success(message)
             setCountdown(60)
         },
         onError: () => toast.error('Failed to resend code. Please try again.'),
@@ -75,12 +59,7 @@ function RouteComponent() {
         defaultValues: { otp: '' },
         validators: { onChange: verifyOtpSchema },
         onSubmit: async ({ value }) => {
-            const payload = { email: user, otp: value.otp }
-            if (type === 'signup') {
-                await verifySignup.mutateAsync(payload)
-            } else {
-                await verifyReset.mutateAsync(payload)
-            }
+            await verify.mutateAsync(value.otp).catch(() => undefined)
         },
     })
 
@@ -89,8 +68,7 @@ function RouteComponent() {
             title={type === 'reset' ? 'Verify your email' : 'Confirm your email'}
             description={
                 <>
-                    We sent a 6 digit verification code to <span className="font-medium text-foreground">{user}</span>. Enter it below to
-                    continue.
+                    Enter the six-digit code sent to <span className="font-medium text-foreground">{user}</span> to continue.
                 </>
             }
             footer={
@@ -123,13 +101,18 @@ function RouteComponent() {
             </form>
 
             <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
-                {countdown > 0 ? <p>You can request another code in {countdown} sec.</p> : null}
-                {countdown === 0 && (
+                {type === 'signup' && (
+                    <Link to="/signin" className="font-semibold text-foreground underline-offset-4 hover:underline">
+                        Sign in again to request a new code
+                    </Link>
+                )}
+                {type === 'reset' && countdown > 0 && <p>You can request another code in {countdown} sec.</p>}
+                {type === 'reset' && countdown === 0 && (
                     <Button
                         type="button"
                         variant="link"
                         onClick={() => resend.mutate()}
-                        disabled={resendDisabled || resend.isPending}
+                        disabled={resend.isPending || verify.isPending}
                         className="h-auto p-0 font-semibold text-foreground"
                     >
                         {resend.isPending ? 'Sending code…' : 'Resend code'}

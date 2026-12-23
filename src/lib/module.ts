@@ -47,7 +47,7 @@ export const MODULES = {
     profile: {
         title: 'Profile',
         path: '/profile',
-        description: 'Update your account name, email, and profile image.',
+        description: 'View your account details and update your name.',
         permissions: ['read', 'update'] as const,
     },
     'change-password': {

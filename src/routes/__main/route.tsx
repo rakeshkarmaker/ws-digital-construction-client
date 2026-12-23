@@ -1,19 +1,22 @@
 import { AppSidebar, SiteHeader } from '@/components/layout'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { createFileRoute, Outlet, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'motion/react'
 import { motionTokens } from '@/lib/motionTokens'
-import { MOCK_ADMIN } from '@/api/auth'
+import { authApi } from '@/api/auth'
 
 export const Route = createFileRoute('/__main')({
-    beforeLoad: () => ({ user: MOCK_ADMIN }),
+    beforeLoad: async () => {
+        const session = await authApi.getSession(true)
+        if (!session) throw redirect({ to: '/signin', replace: true })
+        return { user: session.user }
+    },
     component: RouteComponent,
 })
 
 function RouteComponent() {
-    const context = Route.useRouteContext()
-    const user = context?.user ?? MOCK_ADMIN
+    const { user } = Route.useRouteContext()
     const pathname = useRouterState({ select: (s) => s.location.pathname })
 
     return (

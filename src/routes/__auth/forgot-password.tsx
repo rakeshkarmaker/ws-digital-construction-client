@@ -14,16 +14,16 @@ function RouteComponent() {
     const navigate = useNavigate()
 
     const forgotSchema = z.object({
-        email: z.email('Enter your email address'),
+        email: z.string().trim().pipe(z.email('Enter your email address')),
     })
 
     const forgot = useMutation({
         mutationFn: async (payload: { email: string }) => {
             return authApi.forgotPassword(payload.email)
         },
-        onSuccess: () => {
-            toast.success('A new code has been sent to your email.')
-            navigate({ to: '/verification', search: { user: form.state.values.email, type: 'reset' } })
+        onSuccess: ({ message }, { email }) => {
+            toast.success(message)
+            void navigate({ to: '/verification', search: { user: email, type: 'reset' } })
         },
         onError: (error: Error) => toast.error(error.message),
     })
@@ -32,9 +32,7 @@ function RouteComponent() {
         defaultValues: { email: '' },
         validators: { onChange: forgotSchema },
         onSubmit: async ({ value }) => {
-            await forgot.mutateAsync({
-                email: value.email,
-            })
+            await forgot.mutateAsync({ email: value.email.trim().toLowerCase() }).catch(() => undefined)
         },
     })
 

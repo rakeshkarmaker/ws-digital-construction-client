@@ -1,8 +1,7 @@
 import { useAppForm } from '@/components/shared/forms/form-context'
 import { Button } from '@/components/ui/button'
-import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { authApi } from '@/api/auth'
+import { useSignIn } from '@/hooks/use-auth'
 import { AuthScreen } from '@/components/features/auth/auth-screen'
 import { Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
@@ -18,34 +17,33 @@ function RouteComponent() {
     const [showPassword, setShowPassword] = useState(false)
 
     const signinSchema = z.object({
-        email: z.email('Enter your email address'),
-        password: z.string().min(6, 'Password must be at least 6 characters'),
+        email: z.string().trim().pipe(z.email('Enter your email address')),
+        password: z.string().trim().min(1, 'Enter your password'),
     })
 
-    const signIn = useMutation({
-        mutationFn: async (payload: { email: string; password: string }) => {
-            return authApi.signIn(payload.email, payload.password)
-        },
-        onSuccess: async () => {
-            toast.success('Signed in successfully')
-            navigate({ to: '/' })
-        },
-        onError: (error: Error) => toast.error(error.message),
-    })
+    const signIn = useSignIn()
 
     const form = useAppForm({
         defaultValues: { email: '', password: '' },
         validators: { onChange: signinSchema },
         onSubmit: async ({ value }) => {
-            await signIn.mutateAsync({
-                email: value.email,
-                password: value.password,
-            })
+            const email = value.email.trim().toLowerCase()
+            try {
+                const session = await signIn.mutateAsync({ email, password: value.password.trim() })
+                if (!session) {
+                    await navigate({ to: '/verification', search: { user: email, type: 'signup' } })
+                    return
+                }
+                toast.success('Signed in successfully')
+                await navigate({ to: '/', replace: true })
+            } catch (error) {
+                toast.error(error instanceof Error ? error.message : 'Could not sign in.')
+            }
         },
     })
 
     return (
-        <AuthScreen title="Welcome back" description="Sign in to manage your construction projects.">
+        <AuthScreen title="Welcome back" description="Sign in to view your construction projects.">
             <form
                 className="flex flex-col gap-5"
                 autoComplete="off"
@@ -80,14 +78,7 @@ function RouteComponent() {
                     )}
                 </form.AppField>
 
-                <div className="flex items-center justify-between py-2">
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-                        <input
-                            type="checkbox"
-                            className="rounded-sm border-muted-foreground/30 text-primary focus:ring-primary bg-transparent"
-                        />
-                        Remember me
-                    </label>
+                <div className="flex justify-end py-2">
                     <Link to="/forgot-password" className="text-xs font-semibold text-foreground hover:underline">
                         Forgot password?
                     </Link>

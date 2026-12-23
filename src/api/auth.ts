@@ -1,173 +1,165 @@
-import type { AdminUser, AuthSession } from '@/types/user'
+import type { ClientUser, AuthSession } from '@/types/user'
 
-const STORAGE_KEY = 'ws-digital-admin-session'
+type Access = { accessToken: string; expiresIn: number }
+type SignInResult = Partial<Access> & { status?: string; message?: string }
+type AccountProfile = { name: string; email: string; photo: string | null }
+type Profile = AccountProfile & { id: string }
+type VerificationPurpose = 'EMAIL_VERIFICATION' | 'PASSWORD_RESET'
 
-/** Default admin user for mock authentication */
-export const MOCK_ADMIN: AdminUser = {
-    id: '1',
-    name: 'Debra Villar',
-    email: 'debra@gmail.com',
-    role: 'ADMIN',
-    permissions: {
-        dashboard: ['read'],
-        notifications: ['read', 'create', 'update', 'delete'],
-        projects: ['read'],
-        'company-information': ['read'],
-        profile: ['read', 'update'],
-        'change-password': ['read', 'update'],
-        support: ['read'],
-    },
-    image: '/placeholder.jpg',
-    phone: '+44 7700 900100',
+class AuthRequestError extends Error {
+    constructor(
+        readonly status: number,
+        message: string,
+    ) {
+        super(message)
+    }
 }
 
-/** Mock manager user with limited permissions */
-const managerUser: AdminUser = {
-    id: '2',
-    name: 'Project Manager',
-    email: 'manager@wsconstruction.com',
-    role: 'MANAGER',
-    permissions: {
-        dashboard: ['read'],
-        notifications: ['read', 'create'],
-        projects: ['read'],
-        'company-information': ['read'],
-        profile: ['read', 'update'],
-        'change-password': ['read', 'update'],
-        support: ['read'],
-    },
-    image: '',
-    phone: '',
+let current: { token: string; expiresAt: number; checkedAt: number; session: AuthSession } | undefined
+let restoring: Promise<AuthSession | null> | undefined
+let resetToken: string | undefined
+
+function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
+    // Refresh tokens are single-use, including when two tabs reload together.
+    return navigator.locks ? navigator.locks.request('wade-client-session', action) : action()
 }
 
-/** Store of mock users by email */
-const mockUsers: Record<string, { password: string; user: AdminUser }> = {
-    'debra@gmail.com': { password: 'admin123', user: MOCK_ADMIN },
-    'admin@example.com': { password: 'admin123', user: MOCK_ADMIN },
-    'manager@wsconstruction.com': { password: 'manager123', user: managerUser },
+async function request<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
+    const base = (import.meta.env.VITE_APP_SERVER || (import.meta.env.DEV ? 'http://localhost:3001' : '')).replace(/\/+$/, '')
+    let response: Response
+    try {
+        response = await fetch(base + path, {
+            method,
+            credentials: path.startsWith('/auth/client/') ? 'include' : 'omit',
+            headers: {
+                ...(method === 'POST' && path.startsWith('/auth/client/') ? { 'X-Wade-Client': '1' } : {}),
+                ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+                ...(token ? { Authorization: 'Bearer ' + token } : {}),
+            },
+            body: body === undefined ? undefined : JSON.stringify(body),
+            cache: 'no-store',
+        })
+    } catch {
+        throw new Error('Could not reach the server. Try again.')
+    }
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}))
+        const message = Array.isArray(error.message) ? error.message.join('. ') : error.message
+        throw new AuthRequestError(
+            response.status,
+            response.status < 500 && typeof message === 'string' ? message : 'The request failed. Try again.',
+        )
+    }
+    return response.status === 204 ? (undefined as T) : response.json()
 }
 
-/**
- * Auth API with mock implementation.
- * Replace these functions with real API calls when backend is ready.
- */
+function mapProfile(profile: Profile): ClientUser {
+    return {
+        id: profile.id,
+        name: profile.name,
+        email: profile.email,
+        image: profile.photo ?? '',
+    }
+}
+
+async function establish({ accessToken, expiresIn }: Access): Promise<AuthSession> {
+    const user = mapProfile(await request<Profile>('/auth/client/me', 'GET', undefined, accessToken))
+    const expiresAt = Date.now() + expiresIn * 1000
+    const session = { user, expiresAt: new Date(expiresAt).toISOString() }
+    current = { token: accessToken, expiresAt, checkedAt: Date.now(), session }
+    return session
+}
+
+function isSignedOut(error: unknown) {
+    return error instanceof AuthRequestError && [401, 403].includes(error.status)
+}
+
+async function requireSession() {
+    await authApi.getSession()
+    if (!current) throw new Error('Your session ended. Sign in again.')
+    return current
+}
+
 export const authApi = {
-    /**
-     * Sign in with email and password
-     */
-    signIn: async (email: string, password: string): Promise<AuthSession> => {
-        await new Promise((r) => setTimeout(r, 500))
-
-        const record = mockUsers[email]
-        if (!record || record.password !== password) {
-            throw new Error('Invalid email or password')
-        }
-
-        const session: AuthSession = {
-            user: record.user,
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        }
-
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
-        return session
-    },
-
-    /**
-     * Sign out and clear session
-     */
-    signOut: async (): Promise<void> => {
-        await new Promise((r) => setTimeout(r, 200))
-        localStorage.removeItem(STORAGE_KEY)
-    },
-
-    /**
-     * Get current session from storage
-     */
-    getSession: async (): Promise<AuthSession | null> => {
-        const raw = localStorage.getItem(STORAGE_KEY)
-        if (!raw) return null
-
-        try {
-            const session: AuthSession = JSON.parse(raw)
-            // Check if session expired
-            if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
-                localStorage.removeItem(STORAGE_KEY)
-                return null
+    signIn: (email: string, password: string) =>
+        withSessionLock(async () => {
+            const result = await request<SignInResult>('/auth/client/login', 'POST', { email, password })
+            if (result.status === 'UNVERIFIED') return null
+            if (!result.accessToken || result.expiresIn === undefined) {
+                throw new Error(result.message || 'This account cannot sign in.')
             }
-            return session
-        } catch {
-            localStorage.removeItem(STORAGE_KEY)
-            return null
-        }
-    },
+            return establish({ accessToken: result.accessToken, expiresIn: result.expiresIn })
+        }),
 
-    /**
-     * Get current session synchronously (for beforeLoad)
-     */
-    getSessionSync: (): AuthSession | null => {
-        const raw = localStorage.getItem(STORAGE_KEY)
-        if (!raw) return null
+    getSession(revalidate = false): Promise<AuthSession | null> {
+        if (restoring) return restoring
+        const active = current && current.expiresAt > Date.now() + 10_000 ? current : undefined
+        if (active && (!revalidate || Date.now() - active.checkedAt < 15_000)) return Promise.resolve(active.session)
 
-        try {
-            const session: AuthSession = JSON.parse(raw)
-            if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
-                localStorage.removeItem(STORAGE_KEY)
-                return null
+        restoring = (async () => {
+            try {
+                if (!active) {
+                    return await withSessionLock(async () => establish(await request<Access>('/auth/client/refresh', 'POST')))
+                }
+                const profile = await request<Profile>('/auth/client/me', 'GET', undefined, active.token)
+                if (current !== active) return current?.session ?? null
+                active.checkedAt = Date.now()
+                active.session = { ...active.session, user: mapProfile(profile) }
+                return active.session
+            } catch (error) {
+                current = undefined
+                if (isSignedOut(error)) return null
+                throw error
             }
-            return session
-        } catch {
-            localStorage.removeItem(STORAGE_KEY)
-            return null
-        }
-    },
-
-    /**
-     * Request password reset (mock)
-     */
-    forgotPassword: async (_email: string): Promise<{ success: boolean }> => {
-        await new Promise((r) => setTimeout(r, 500))
-        return { success: true }
-    },
-
-    /**
-     * Reset password with token (mock)
-     */
-    resetPassword: async (_token: string, _password: string): Promise<{ success: boolean }> => {
-        await new Promise((r) => setTimeout(r, 500))
-        return { success: true }
-    },
-
-    /**
-     * Verify email with code (mock)
-     */
-    verifyEmail: async (_code: string, _email: string): Promise<{ success: boolean }> => {
-        await new Promise((r) => setTimeout(r, 500))
-        return { success: true }
-    },
-
-    updateProfile: async (profile: Pick<AdminUser, 'name' | 'email' | 'image'>): Promise<AdminUser> => {
-        const session = authApi.getSessionSync() ?? {
-            user: MOCK_ADMIN,
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        }
-        const updatedUser = { ...session.user, ...profile }
-        const matchingAccounts = Object.values(mockUsers).filter((account) => account.user.id === updatedUser.id)
-        matchingAccounts.forEach((account) => {
-            account.user = updatedUser
+        })().finally(() => {
+            restoring = undefined
         })
-        if (matchingAccounts[0]) mockUsers[updatedUser.email] = matchingAccounts[0]
-        if (updatedUser.id === MOCK_ADMIN.id) Object.assign(MOCK_ADMIN, updatedUser)
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...session, user: updatedUser }))
-        return updatedUser
+        return restoring
     },
 
-    changePassword: async (password: string): Promise<{ success: boolean }> => {
-        await new Promise((r) => setTimeout(r, 350))
-        const session = authApi.getSessionSync()
-        const accounts = session ? Object.values(mockUsers).filter((record) => record.user.id === session.user.id) : []
-        accounts.forEach((account) => {
-            account.password = password
+    async signOut() {
+        await authApi.getSession()
+        await withSessionLock(async () => {
+            try {
+                if (current) await request('/auth/client/logout', 'POST', undefined, current.token)
+            } catch (error) {
+                if (!isSignedOut(error)) throw error
+            }
+            current = undefined
         })
-        return { success: true }
+    },
+
+    forgotPassword(email: string) {
+        resetToken = undefined
+        return request<{ message: string }>('/auth/forgot-password', 'POST', { email })
+    },
+
+    async verifyOtp(email: string, otp: string, purpose: VerificationPurpose) {
+        const result = await request<{ resetToken?: string }>('/auth/verify-otp', 'POST', { email, otp, purpose })
+        if (purpose === 'PASSWORD_RESET' && !result.resetToken) throw new Error('Could not start password reset. Request a new code.')
+        resetToken = result.resetToken
+    },
+
+    hasResetToken: () => Boolean(resetToken),
+
+    async resetPassword(newPassword: string) {
+        if (!resetToken) throw new Error('Request a new reset code.')
+        await request('/auth/reset-password', 'POST', { token: resetToken, newPassword })
+        resetToken = undefined
+        current = undefined
+    },
+
+    async updateProfile(name: string) {
+        const active = await requireSession()
+        const profile = await request<AccountProfile>('/auth/me', 'PATCH', { name }, active.token)
+        const user = { ...active.session.user, name: profile.name, email: profile.email, image: profile.photo ?? '' }
+        active.session = { ...active.session, user }
+        active.checkedAt = Date.now()
+    },
+
+    async changePassword(currentPassword: string, newPassword: string) {
+        const active = await requireSession()
+        await request('/auth/change-password', 'POST', { currentPassword, newPassword }, active.token)
+        current = undefined
     },
 }

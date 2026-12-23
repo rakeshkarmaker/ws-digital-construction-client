@@ -1,7 +1,7 @@
 import { useAppForm } from '@/components/shared/forms/form-context'
 import { Button } from '@/components/ui/button'
 import { useMutation } from '@tanstack/react-query'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
 import { authApi } from '@/api/auth'
 import { AuthScreen } from '@/components/features/auth/auth-screen'
 import { Eye, EyeOff } from 'lucide-react'
@@ -9,25 +9,22 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { useState } from 'react'
 
-const searchSchema = z.object({
-    token: z.string().min(1),
-})
-
 export const Route = createFileRoute('/__auth/reset-password')({
-    validateSearch: searchSchema,
+    beforeLoad: () => {
+        if (!authApi.hasResetToken()) throw redirect({ to: '/forgot-password', replace: true })
+    },
     component: RouteComponent,
 })
 
 function RouteComponent() {
     const navigate = useNavigate()
-    const { token } = Route.useSearch()
     const [showPassword, setShowPassword] = useState(false)
     const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
     const resetSchema = z
         .object({
-            password: z.string().min(8, 'Password must be at least 8 characters').max(32, 'Password must be at most 32 characters'),
-            confirmPassword: z.string().min(1, 'Please confirm your password'),
+            password: z.string().trim().min(8, 'Password must be at least 8 characters').max(32, 'Password must be at most 32 characters'),
+            confirmPassword: z.string().trim().min(1, 'Please confirm your password'),
         })
         .refine((data) => data.password === data.confirmPassword, {
             message: "Passwords don't match",
@@ -35,12 +32,10 @@ function RouteComponent() {
         })
 
     const reset = useMutation({
-        mutationFn: async (payload: { token: string; password: string }) => {
-            return authApi.resetPassword(payload.token, payload.password)
-        },
+        mutationFn: authApi.resetPassword,
         onSuccess: () => {
             toast.success('Password reset successfully!')
-            navigate({ to: '/signin' })
+            void navigate({ to: '/signin', replace: true })
         },
         onError: (error: Error) => toast.error(error.message),
     })
@@ -49,10 +44,7 @@ function RouteComponent() {
         defaultValues: { password: '', confirmPassword: '' },
         validators: { onChange: resetSchema },
         onSubmit: async ({ value }) => {
-            await reset.mutateAsync({
-                token,
-                password: value.password,
-            })
+            await reset.mutateAsync(value.password.trim()).catch(() => undefined)
         },
     })
 
