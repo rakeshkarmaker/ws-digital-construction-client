@@ -25,7 +25,7 @@ function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
 }
 
 async function request<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
-    const base = (import.meta.env.VITE_APP_SERVER || (import.meta.env.DEV ? 'http://localhost:3001' : '')).replace(/\/+$/, '')
+    const base = (import.meta.env.VITE_APP_SERVER ?? '').replace(/\/+$/, '')
     let response: Response
     try {
         response = await fetch(base + path, {
