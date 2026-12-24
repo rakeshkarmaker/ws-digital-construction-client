@@ -25,7 +25,6 @@ export function ProfileUI({ user, onSave }: { user: ClientUser; onSave?: (name: 
 
     return (
         <div className="flex w-full flex-col gap-6">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Profile</h1>
             <div className="w-full max-w-2xl rounded-xl border border-border/80 bg-card p-5 sm:p-6">
                 <div className="mx-auto mb-4 w-fit">
                     <Avatar className="size-14">

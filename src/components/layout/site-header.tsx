@@ -33,8 +33,9 @@ export function SiteHeader() {
 
     return (
         <header className="@container sticky top-0 z-50 flex w-full items-center border-b border-border/60 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            {!isProjectSubroute && <h1 className="sr-only">{formattedModule}</h1>}
             <div
-                className={`flex h-(--header-height) w-full items-center justify-between gap-3 px-4 sm:px-6 ${isProjectSubroute ? 'mb-9 @min-[76rem]:mb-0' : ''}`}
+                className={`flex h-(--header-height) w-full items-center justify-between gap-3 px-4 sm:px-6 ${isProjectSubroute ? 'mb-9 @min-[76rem]:mb-0' : 'mb-9 @min-[65rem]:mb-0'}`}
             >
                 <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <Button
@@ -59,7 +60,11 @@ export function SiteHeader() {
                         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-auto hidden md:block" />
                         <ProjectBackLink pathname={pathname} />
                         <Breadcrumb
-                            className={isProjectSubroute ? 'absolute inset-x-4 bottom-2 min-w-0 @min-[76rem]:static' : 'hidden sm:block'}
+                            className={
+                                isProjectSubroute
+                                    ? 'absolute inset-x-4 bottom-2 min-w-0 @min-[76rem]:static'
+                                    : 'absolute inset-x-4 bottom-2 min-w-0 @min-[65rem]:static'
+                            }
                         >
                             <BreadcrumbList className="flex-nowrap whitespace-nowrap text-xs">
                                 <BreadcrumbItem className={isProjectSubroute ? 'hidden sm:inline-flex' : undefined}>
@@ -168,7 +173,7 @@ export function SiteHeader() {
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-2.5">
-                    <SearchForm className={isProjectSubroute ? 'w-24 min-[380px]:w-36 sm:w-56 md:w-64' : 'w-36 sm:w-56 md:w-64'} />
+                    <SearchForm className="w-24 min-[380px]:w-36 sm:w-56 md:w-64" />
                     <Button
                         variant="ghost"
                         size="icon"

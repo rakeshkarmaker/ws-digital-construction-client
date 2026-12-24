@@ -37,7 +37,6 @@ export function ChangePasswordUI({ onSave }: { onSave: (currentPassword: string,
 
     return (
         <div className="flex w-full flex-col gap-6">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Change Password</h1>
             <div className="w-full max-w-3xl rounded-xl border border-border/80 bg-card p-5 sm:p-6">
                 <form
                     className="flex flex-col gap-4"

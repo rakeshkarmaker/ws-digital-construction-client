@@ -30,7 +30,7 @@ export function ProjectResources({
 
     return (
         <section className="min-w-0 space-y-5">
-            <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+            <h1 className="sr-only">{title}</h1>
             {!scanId && (
                 <Input
                     className="max-w-sm"

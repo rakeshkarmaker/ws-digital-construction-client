@@ -24,9 +24,6 @@ function ProjectDetailsRoute() {
 
     return (
         <StaggerContainer className="flex w-full max-w-full flex-col gap-6 overflow-hidden pb-10">
-            <header className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground">Project Details</h1>
-            </header>
             {query.isError && (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border p-4">
                     <p className="text-sm">{query.error.message}</p>
@@ -55,7 +52,7 @@ function ProjectDetailsRoute() {
                                     )}
                                     <div className="flex flex-col justify-center">
                                         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                                            <h2 className="text-2xl font-bold tracking-tight text-foreground">{project.name}</h2>
+                                            <h1 className="text-2xl font-bold tracking-tight text-foreground">{project.name}</h1>
                                             <Badge variant="outline">{project.status}</Badge>
                                         </div>
                                         {project.description && (

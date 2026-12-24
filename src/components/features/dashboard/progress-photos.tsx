@@ -139,48 +139,35 @@ export function ProgressPhotos({ projectId }: { projectId: string }) {
 
     return (
         <section className="@container min-w-0 pb-10">
-            <header className="flex flex-col gap-4 border-b pb-5 @min-[48rem]:flex-row @min-[48rem]:items-center @min-[48rem]:justify-between">
-                <div className="flex items-center gap-3">
-                    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Progress Photos</h1>
-                    {query.data && (
-                        <span
-                            aria-live="polite"
-                            className="rounded-full bg-primary/10 px-2.5 py-1 text-sm font-semibold tabular-nums text-primary"
-                        >
-                            {photos.length}
-                            <span className="sr-only"> photos</span>
-                        </span>
-                    )}
-                </div>
-                {!!query.data?.length && (
-                    <div className="flex items-center gap-2">
-                        <div className="relative min-w-0 flex-1 @min-[48rem]:w-60">
-                            <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
-                            <Input
-                                type="search"
-                                value={search}
-                                onChange={(event) => setSearch(event.target.value)}
-                                placeholder="Search photos"
-                                aria-label="Search photos"
-                                className="h-11 bg-card pl-9"
-                            />
-                        </div>
-                        <label className="relative flex h-11 items-center rounded-lg border border-input bg-card focus-within:ring-2 focus-within:ring-ring">
-                            <ArrowDownUp className="pointer-events-none absolute left-3 hidden size-4 text-muted-foreground @sm:block" />
-                            <select
-                                aria-label="Sort photos"
-                                value={oldest ? 'oldest' : 'newest'}
-                                onChange={(e) => setOldest(e.target.value === 'oldest')}
-                                className="h-full cursor-pointer appearance-none rounded-lg bg-card pl-3 pr-8 text-sm font-medium outline-none @sm:pl-9"
-                            >
-                                <option value="newest">Newest first</option>
-                                <option value="oldest">Oldest first</option>
-                            </select>
-                            <ChevronDown className="pointer-events-none absolute right-2.5 size-4 text-muted-foreground" />
-                        </label>
+            <h1 className="sr-only">Progress Photos</h1>
+            {!!query.data?.length && (
+                <div className="flex items-center gap-2 border-b pb-5">
+                    <div className="relative min-w-0 flex-1 max-w-sm">
+                        <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
+                        <Input
+                            type="search"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Search photos"
+                            aria-label="Search photos"
+                            className="h-11 bg-card pl-9"
+                        />
                     </div>
-                )}
-            </header>
+                    <label className="relative flex h-11 items-center rounded-lg border border-input bg-card focus-within:ring-2 focus-within:ring-ring">
+                        <ArrowDownUp className="pointer-events-none absolute left-3 hidden size-4 text-muted-foreground @sm:block" />
+                        <select
+                            aria-label="Sort photos"
+                            value={oldest ? 'oldest' : 'newest'}
+                            onChange={(e) => setOldest(e.target.value === 'oldest')}
+                            className="h-full cursor-pointer appearance-none rounded-lg bg-card pl-3 pr-8 text-sm font-medium outline-none @sm:pl-9"
+                        >
+                            <option value="newest">Newest first</option>
+                            <option value="oldest">Oldest first</option>
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-2.5 size-4 text-muted-foreground" />
+                    </label>
+                </div>
+            )}
 
             {query.isPending ? (
                 <div className={grid + ' mt-8'} role="status">

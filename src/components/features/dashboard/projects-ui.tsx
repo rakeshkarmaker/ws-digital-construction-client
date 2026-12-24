@@ -71,13 +71,6 @@ export function ProjectsUI({
     )
     return (
         <StaggerContainer className="flex w-full max-w-full flex-col gap-7 overflow-hidden pb-10">
-            <header className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight text-foreground">All Projects</h1>
-                    <p className="mt-2 text-muted-foreground">View your company’s projects and their latest updates.</p>
-                </div>
-            </header>
-
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                     <div className="relative max-w-sm flex-[1_1_12rem]">
