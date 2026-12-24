@@ -24,7 +24,7 @@ function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
     return navigator.locks ? navigator.locks.request('wade-client-session', action) : action()
 }
 
-async function request<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
+async function request<T>(path: string, method: string, body?: unknown, token?: string, mode: 'json' | 'blob' = 'json'): Promise<T> {
     const base = (import.meta.env.VITE_APP_SERVER ?? '').replace(/\/+$/, '')
     let response: Response
     try {
@@ -50,7 +50,8 @@ async function request<T>(path: string, method: string, body?: unknown, token?: 
             response.status < 500 && typeof message === 'string' ? message : 'The request failed. Try again.',
         )
     }
-    return response.status === 204 ? (undefined as T) : response.json()
+    if (response.status === 204) return undefined as T
+    return mode === 'blob' ? ((await response.blob()) as T) : response.json()
 }
 
 function mapProfile(profile: Profile): ClientUser {
@@ -78,6 +79,11 @@ async function requireSession() {
     await authApi.getSession()
     if (!current) throw new Error('Your session ended. Sign in again.')
     return current
+}
+
+export async function authenticatedGet<T>(path: string, mode: 'json' | 'blob' = 'json'): Promise<T> {
+    const active = await requireSession()
+    return request<T>(path, 'GET', undefined, active.token, mode)
 }
 
 export const authApi = {
