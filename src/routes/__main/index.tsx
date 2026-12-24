@@ -1,17 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { dashboardApi } from '@/api/dashboard'
-import { DashboardUI } from '@/components/features/dashboard'
 import { useQuery } from '@tanstack/react-query'
+import { buildDashboardOverview } from '@/api/dashboard'
+import { useProjectQueries } from '@/api/projects'
+import { DashboardUI } from '@/components/features/dashboard'
 
-export const Route = createFileRoute('/__main/')({
-    component: RouteComponent,
-})
+export const Route = createFileRoute('/__main/')({ component: RouteComponent })
 
 function RouteComponent() {
-    const { data: overview, isLoading, isFetching } = useQuery({
-        queryKey: ['dashboard', 'overview'],
-        queryFn: () => dashboardApi.overview(),
-    })
-
-    return <DashboardUI overview={overview} isLoading={isLoading || isFetching} />
+    const query = useQuery(useProjectQueries().list)
+    if (query.isError) throw query.error
+    return <DashboardUI overview={buildDashboardOverview(query.data ?? [])} isLoading={query.isPending} />
 }

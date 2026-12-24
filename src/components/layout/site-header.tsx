@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query'
+import { useProjectQueries } from '@/api/projects'
 import { useEffect } from 'react'
 import { SearchForm } from '@/components/layout/search-form'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
@@ -17,6 +19,7 @@ export function SiteHeader() {
     const pathSegments = pathname.split('/').filter(Boolean)
     const isProjectSubroute = pathSegments[0] === 'projects' && pathSegments.length > 1
 
+    const isScanDetail = isProjectSubroute && pathSegments[2] === 'scans' && pathSegments.length > 3
     const moduleKey = getModuleByPath(pathname) ?? (pathSegments[0] === 'projects' ? 'projects' : undefined)
     const currentModule = moduleKey ? MODULES[moduleKey] : undefined
     const formattedModule = getPageTitle(pathname, currentModule?.title)
@@ -29,9 +32,11 @@ export function SiteHeader() {
     }, [formattedModule])
 
     return (
-        <header className="sticky top-0 z-50 flex w-full items-center border-b border-border/60 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-            <div className="flex h-(--header-height) w-full items-center justify-between gap-3 px-4 sm:px-6">
-                <div className="flex items-center gap-2 sm:gap-3">
+        <header className="@container sticky top-0 z-50 flex w-full items-center border-b border-border/60 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <div
+                className={`flex h-(--header-height) w-full items-center justify-between gap-3 px-4 sm:px-6 ${isProjectSubroute ? 'mb-9 @min-[76rem]:mb-0' : ''}`}
+            >
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <Button
                         className="h-8 w-8 text-foreground hover:bg-accent"
                         variant="ghost"
@@ -42,8 +47,8 @@ export function SiteHeader() {
                         <PanelLeftIcon className="size-4" />
                     </Button>
                     <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-auto hidden sm:block" />
-                    <div className="flex items-center gap-3">
-                        <Link to="/" preload="intent" className="flex items-center gap-2 group">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <Link to="/" preload="intent" className="group flex shrink-0 items-center gap-2">
                             <div className="flex items-center justify-center size-8 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
                                 <img src="/company/ws-digital-construction.png" alt="" className="size-7 object-contain" />
                             </div>
@@ -53,9 +58,11 @@ export function SiteHeader() {
                         </Link>
                         <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-auto hidden md:block" />
                         <ProjectBackLink pathname={pathname} />
-                        <Breadcrumb className="hidden sm:block">
-                            <BreadcrumbList className="text-xs">
-                                <BreadcrumbItem>
+                        <Breadcrumb
+                            className={isProjectSubroute ? 'absolute inset-x-4 bottom-2 min-w-0 @min-[76rem]:static' : 'hidden sm:block'}
+                        >
+                            <BreadcrumbList className="flex-nowrap whitespace-nowrap text-xs">
+                                <BreadcrumbItem className={isProjectSubroute ? 'hidden sm:inline-flex' : undefined}>
                                     {pathname === '/' ? (
                                         <HoverCard openDelay={150} closeDelay={150}>
                                             <HoverCardTrigger asChild>
@@ -89,17 +96,34 @@ export function SiteHeader() {
                                 </BreadcrumbItem>
                                 {isProjectSubroute && (
                                     <>
-                                        <BreadcrumbSeparator />
-                                        <BreadcrumbItem>
+                                        <BreadcrumbSeparator className="hidden sm:flex" />
+                                        <BreadcrumbItem className={isScanDetail ? 'hidden sm:inline-flex' : undefined}>
                                             <BreadcrumbLink asChild>
                                                 <Link to="/projects" preload="intent">
-                                                    All Projects
+                                                    {MODULES.projects.title}
                                                 </Link>
                                             </BreadcrumbLink>
                                         </BreadcrumbItem>
+                                        <ProjectBreadcrumb
+                                            projectId={pathSegments[1]}
+                                            nested={pathSegments.length > 2}
+                                            hideParent={isScanDetail}
+                                        />
+                                        {isScanDetail && (
+                                            <>
+                                                <BreadcrumbSeparator />
+                                                <BreadcrumbItem>
+                                                    <BreadcrumbLink asChild>
+                                                        <Link to="/projects/$projectId/scans" params={{ projectId: pathSegments[1] }}>
+                                                            3D Scans
+                                                        </Link>
+                                                    </BreadcrumbLink>
+                                                </BreadcrumbItem>
+                                            </>
+                                        )}
                                     </>
                                 )}
-                                {moduleKey !== 'dashboard' && pathname !== '/' && (
+                                {moduleKey !== 'dashboard' && pathname !== '/' && (!isProjectSubroute || pathSegments.length > 2) && (
                                     <>
                                         <BreadcrumbSeparator />
                                         <BreadcrumbItem>
@@ -144,7 +168,7 @@ export function SiteHeader() {
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-2.5">
-                    <SearchForm className="w-36 sm:w-56 md:w-64" />
+                    <SearchForm className={isProjectSubroute ? 'w-24 min-[380px]:w-36 sm:w-56 md:w-64' : 'w-36 sm:w-56 md:w-64'} />
                     <Button
                         variant="ghost"
                         size="icon"
@@ -161,6 +185,30 @@ export function SiteHeader() {
                 </div>
             </div>
         </header>
+    )
+}
+
+function ProjectBreadcrumb({ projectId, nested, hideParent }: { projectId: string; nested: boolean; hideParent: boolean }) {
+    const { data } = useQuery(useProjectQueries().detail(projectId))
+    const name = data?.name ?? 'Project Details'
+
+    return (
+        <>
+            <BreadcrumbSeparator className={hideParent ? 'hidden sm:flex' : undefined} />
+            <BreadcrumbItem className="min-w-0">
+                {nested ? (
+                    <BreadcrumbLink asChild>
+                        <Link to="/projects/$projectId" params={{ projectId }} className="truncate" title={name}>
+                            {name}
+                        </Link>
+                    </BreadcrumbLink>
+                ) : (
+                    <BreadcrumbPage className="truncate font-semibold" title={name}>
+                        {name}
+                    </BreadcrumbPage>
+                )}
+            </BreadcrumbItem>
+        </>
     )
 }
 

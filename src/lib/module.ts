@@ -35,7 +35,7 @@ export const MODULES = {
     projects: {
         title: 'All Projects',
         path: '/projects',
-        description: 'Manage all registered projects and their activities.',
+        description: 'View your company’s projects and their latest updates.',
         permissions: ['read'] as const,
     },
     'company-information': {
